@@ -8,6 +8,8 @@ import '../data/datasource/remote/realtime/chat_realtime_data_source_impl.dart';
 import '../data/repository_imp/chat_repository_impl.dart';
 import '../domain/repository/chat_repository.dart';
 import '../domain/usecase/get_conversation_messages_usecase.dart';
+import '../presentation/chat/logic/chat_cubit.dart';
+import '../presentation/conversations/logic/conversations_cubit.dart';
 import '../domain/usecase/get_conversations_usecase.dart';
 import '../domain/usecase/mark_conversation_read_usecase.dart';
 import '../domain/usecase/send_message_usecase.dart';
@@ -54,5 +56,22 @@ Future<void> initChat() async {
   );
 
   // presentation
+  sl.registerFactory<ConversationsCubit>(
+    () => ConversationsCubit(
+      getConversationsUseCase: sl<GetConversationsUseCase>(),
+      watchIncomingMessagesUseCase: sl<WatchIncomingMessagesUseCase>(),
+      watchChatConnectedUseCase: sl<WatchChatConnectedUseCase>(),
+    ),
+  );
+  sl.registerFactoryParam<ChatCubit, int, void>(
+    (contactId, _) => ChatCubit(
+      contactId: contactId,
+      getMessagesUseCase: sl<GetConversationMessagesUseCase>(),
+      sendMessageUseCase: sl<SendMessageUseCase>(),
+      markConversationReadUseCase: sl<MarkConversationReadUseCase>(),
+      watchIncomingMessagesUseCase: sl<WatchIncomingMessagesUseCase>(),
+      watchChatConnectedUseCase: sl<WatchChatConnectedUseCase>(),
+    ),
+  );
 
 }
