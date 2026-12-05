@@ -1,4 +1,4 @@
-import '../../../../core/data/network/dto/response/api_response.dart';
+import '../../../../core/data/network/dto/realtime/paged_response.dart';
 import '../../../../core/data/util/parsing.dart';
 import '../../../../core/domain/model/paged_result.dart';
 import '../../domain/entity/chat_contact.dart';

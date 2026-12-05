@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:dart_pusher_channels/dart_pusher_channels.dart';
+import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
 import 'package:workmate/core/%20services/logger_service.dart';
 import '../../config/app_config.dart';
 import '../../domain/model/realtime_connection_status.dart';
@@ -12,16 +12,14 @@ import 'dto/realtime/socket_event.dart';
 
 class SocketClient {
   final DioClient _dioClient;
-  PusherChannelsClient? _client;
-  PrivateChannel? _channel;
-  final List<StreamSubscription<dynamic>> _subs = [];
+  final PusherChannelsFlutter _pusher = PusherChannelsFlutter.getInstance();
   final _events = StreamController<SocketEvent>.broadcast();
   final _status = StreamController<RealtimeConnectionStatus>.broadcast();
   final _errors = StreamController<AppException>.broadcast();
 
   Future<void> _tail = Future.value();
-  RealtimeConnectionStatus _currentStatus =
-      RealtimeConnectionStatus.disconnected;
+  RealtimeConnectionStatus _currentStatus = RealtimeConnectionStatus.disconnected;
+  bool _initialized = false;
   bool _disposed = false;
   int? _userId;
 
@@ -65,64 +63,32 @@ class SocketClient {
     _emitStatus(RealtimeConnectionStatus.connecting);
 
     try {
-      // Reverb is Pusher-protocol compatible but lives on our own host:
-      // wss://{REVERB_HOST}:{REVERB_PORT}/app/{REVERB_APP_KEY}
-      final client = PusherChannelsClient.websocket(
-        options: PusherChannelsOptions.fromHost(
-          scheme: 'wss',
-          host: AppConfig.reverbHost,
-          port: AppConfig.reverbPort,
-          key: AppConfig.reverbAppKey,
-          shouldSupplyMetadataQueries: true,
-          metadata: PusherChannelsOptionsMetadata.byDefault(),
-        ),
-        connectionErrorHandler: (exception, trace, refresh) {
-          logger.e(
-            'Socket connection error',
-            error: exception,
-            stackTrace: trace,
-          );
-          _emitStatus(RealtimeConnectionStatus.reconnecting);
-          refresh();
-        },
-      );
-
-      final channel = client.privateChannel(
-        _channelFor(userId),
-        authorizationDelegate: _ChannelAuthDelegate(
-          authorize: _authorize,
-          onFailed: (e, st) =>
-              _emitError(UnknownException(message: 'Subscription failed: $e')),
-        ),
-      );
-
-      _subs
-        ..add(client.lifecycleStream.listen((s) => _emitStatus(_mapStatus(s))))
-        // Re-subscribe on every (re)connect.
-        ..add(
-          client.onConnectionEstablished.listen(
-            (_) => channel.subscribeIfNotUnsubscribed(),
+      if (!_initialized) {
+        await _pusher.init(
+          apiKey: AppConfig.reverbAppKey,
+          cluster: '', // ⚠ confirm host/port support in the spike
+          useTLS: true,
+          onConnectionStateChange: (current, previous) =>
+              _emitStatus(_mapStatus(current)),
+          onAuthorizer: (channelName, socketId, options) =>
+              _authorize(channelName, socketId),
+          onEvent: _onEvent,
+          onSubscriptionError: (message, error) => _emitError(
+            UnknownException(message: 'Subscription failed: $message'),
           ),
-        )
-        ..add(
-          client.pusherErrorEventStream.listen(
-            (e) => _emitError(
-              NetworkException(message: '${e.rootObject['data']}'),
-            ),
-            onError: (_) {},
-          ),
-        )
-        ..add(channel.bindToAll().listen(_onEvent));
+          onError: (message, code, error) =>
+              _emitError(NetworkException(message: '$message')),
+        );
+        _initialized = true;
+      }
 
-      _client = client;
-      _channel = channel;
+      await _pusher.subscribe(channelName: _channelFor(userId));
+      await _pusher.connect();
+
       _userId = userId;
-
-      unawaited(client.connect());
     } catch (e, st) {
-      logger.e('Socket connect failed', error: e, stackTrace: st);
-      await _teardown();
-      _userId = null;
+      logger.e('Socket connect failed',error:  e, stackTrace: st);
+      await _teardown(userId);
       _emitStatus(RealtimeConnectionStatus.failed);
       if (e is AppException) rethrow;
       throw const NetworkException(
@@ -132,30 +98,27 @@ class SocketClient {
   }
 
   Future<void> _disconnect() async {
+    final id = _userId;
     _userId = null;
-    await _teardown();
+    await _teardown(id);
     _emitStatus(RealtimeConnectionStatus.disconnected);
   }
 
-  Future<void> _teardown() async {
-    for (final sub in _subs) {
-      await sub.cancel();
+  Future<void> _teardown(int? userId) async {
+    if (userId != null) {
+      try {
+        await _pusher.unsubscribe(channelName: _channelFor(userId));
+      } catch (_) {}
     }
-    _subs.clear();
     try {
-      _channel?.unsubscribe();
+      await _pusher.disconnect();
     } catch (_) {}
-    try {
-      _client?.dispose();
-    } catch (_) {}
-    _channel = null;
-    _client = null;
   }
 
   Future<Map<String, dynamic>> _authorize(
-    String channelName,
-    String socketId,
-  ) async {
+      String channelName,
+      String socketId,
+      ) async {
     try {
       final response = await _dioClient.post(
         RealtimeApiConstant.realtimeAuthorize,
@@ -169,20 +132,17 @@ class SocketClient {
     }
   }
 
-  void _onEvent(ChannelReadEvent event) {
-    final name = event.rootObject['event']?.toString() ?? '';
-    if (name.startsWith('pusher')) return;
+  void _onEvent(PusherEvent event) {
+    if (event.eventName.startsWith('pusher')) return;
     try {
-      final raw = event.rootObject['data'];
+      final raw = event.data;
       final decoded = raw is String ? jsonDecode(raw) : raw;
-      _emitEvent(
-        SocketEvent(
-          name: name,
-          data: Map<String, dynamic>.from(decoded as Map),
-        ),
-      );
+      _emitEvent(SocketEvent(
+        name: event.eventName,
+        data: Map<String, dynamic>.from(decoded as Map),
+      ));
     } catch (e) {
-      logger.e('Dropped malformed socket event $name', error: e);
+      logger.e('Dropped malformed socket event ${event.eventName}', error: e);
     }
   }
 
@@ -199,45 +159,13 @@ class SocketClient {
     if (!_events.isClosed) _events.add(event);
   }
 
-  RealtimeConnectionStatus _mapStatus(
-    PusherChannelsClientLifeCycleState state,
-  ) => switch (state) {
-    PusherChannelsClientLifeCycleState.establishedConnection =>
-      RealtimeConnectionStatus.connected,
-    PusherChannelsClientLifeCycleState.pendingConnection =>
-      RealtimeConnectionStatus.connecting,
-    PusherChannelsClientLifeCycleState.reconnecting ||
-    PusherChannelsClientLifeCycleState.connectionError =>
-      RealtimeConnectionStatus.reconnecting,
-    _ => RealtimeConnectionStatus.disconnected,
-  };
+  RealtimeConnectionStatus _mapStatus(dynamic state) =>
+      switch (state.toString().toLowerCase()) {
+        'connected' => RealtimeConnectionStatus.connected,
+        'connecting' => RealtimeConnectionStatus.connecting,
+        'reconnecting' => RealtimeConnectionStatus.reconnecting,
+        _ => RealtimeConnectionStatus.disconnected,
+      };
 
   String _channelFor(int userId) => 'private-users.$userId';
-}
-
-class _ChannelAuthDelegate
-    implements
-        EndpointAuthorizableChannelAuthorizationDelegate<
-          PrivateChannelAuthorizationData
-        > {
-  final Future<Map<String, dynamic>> Function(
-    String channelName,
-    String socketId,
-  )
-  authorize;
-  final EndpointAuthFailedCallback onFailed;
-
-  const _ChannelAuthDelegate({required this.authorize, required this.onFailed});
-
-  @override
-  EndpointAuthFailedCallback? get onAuthFailed => onFailed;
-
-  @override
-  Future<PrivateChannelAuthorizationData> authorizationData(
-    String socketId,
-    String channelName,
-  ) async {
-    final json = await authorize(channelName, socketId);
-    return PrivateChannelAuthorizationData(authKey: json['auth'] as String);
-  }
 }

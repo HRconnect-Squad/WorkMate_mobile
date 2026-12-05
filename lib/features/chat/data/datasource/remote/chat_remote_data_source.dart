@@ -1,4 +1,4 @@
-import '../../../../../core/data/network/dto/response/api_response.dart';
+import '../../../../../core/data/network/dto/realtime/paged_response.dart';
 import 'dto/conversation_dto.dart';
 import 'dto/message_dto.dart';
 import 'dto/request/send_message_request_dto.dart';

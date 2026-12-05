@@ -1,4 +1,5 @@
 import '../../../../../core/data/network/dio_client.dart';
+import '../../../../../core/data/network/dto/realtime/paged_response.dart';
 import '../../../../../core/data/network/dto/response/api_response.dart';
 import '../../constant/chat_api_constant.dart';
 import 'chat_remote_data_source.dart';

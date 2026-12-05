@@ -72,10 +72,3 @@ class Pagination {
 
   bool get isFirstPage => currentPage == 1;
 }
-
-class PagedResponse<T> {
-  final List<T> items;
-  final Pagination pagination;
-
-  const PagedResponse({required this.items, required this.pagination});
-}
