@@ -23,6 +23,11 @@ import '../../../features/expense/presentation/submit/logic/submit_expense_cubit
 import '../../../features/expense/presentation/submit/view/screen/submit_expense_screen.dart';
 import '../../../features/expense/presentation/summary/logic/expenses_summary_cubit.dart';
 import '../../../features/expense/presentation/summary/view/screen/expenses_summary_screen.dart';
+import '../../../features/chat/domain/entity/chat_contact.dart';
+import '../../../features/chat/presentation/chat/logic/chat_cubit.dart';
+import '../../../features/chat/presentation/chat/view/chat_screen.dart';
+import '../../../features/chat/presentation/conversations/logic/conversations_cubit.dart';
+import '../../../features/chat/presentation/conversations/view/conversations_screen.dart';
 import '../../../features/leave/presentation/submit/logic/submit_leave_cubit.dart';
 import '../../../features/leave/presentation/submit/view/screen/submit_leave_screen.dart';
 import '../../../features/leave/presentation/summary/logic/leave_summary_cubit.dart';
@@ -42,7 +47,7 @@ import '../../../features/task/presentation/login/task_detail_cubit.dart';
 import '../../../features/task/presentation/view/task_detail_screen.dart';
 import '../../../features/task/presentation/view/task_screen.dart';
 import '../design_system/model/task_model.dart';
-import 'config/app_state_notifier.dart';
+import 'config/auth_state_notifIer.dart';
 import 'main_navigation/presentation/screens/main_wrapper_screen.dart';
 
 final GoRouter router = GoRouter(
@@ -200,6 +205,29 @@ final GoRouter router = GoRouter(
       ),
     ),
 
+
+    // ═══════════════════════════════════════════
+    // CHAT ROUTES
+    // ═══════════════════════════════════════════
+    GoRoute(
+      path: RouteNames.chatScreen,
+      name: 'chat',
+      builder: (context, state) => BlocProvider(
+        create: (_) => sl<ConversationsCubit>()..load(),
+        child: const ConversationsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.chatRoom,
+      name: 'chat_room',
+      builder: (context, state) {
+        final contact = state.extra as ChatContact;
+        return BlocProvider(
+          create: (_) => sl<ChatCubit>(param1: contact.id)..load(),
+          child: ChatScreen(contact: contact),
+        );
+      },
+    ),
 
     // ═══════════════════════════════════════════
     // MAIN APP ROUTES
