@@ -44,6 +44,8 @@ Upcoming modules:
 - [x] Office Assets
 - [x] Attendance
 - [x] Leave Requests
+- [x] Tasks
+- [x] Real-time Chat
 - [ ] Push Notifications
 - [ ] Dark Theme
 - [ ] Unit Testing

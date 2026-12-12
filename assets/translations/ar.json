@@ -322,5 +322,7 @@
   "leave_already_processed_error": "تمت معالجة طلب الإجازة هذا بالفعل ولا يمكن تعديله.",
   "my_work_summary": "ملخص عملي",
   "work_summary_subtitle": "نشاط المهام والحضور لليوم",
-  "could_not_open_link": "تعذر فتح رابط الاجتماع"
+  "could_not_open_link": "تعذر فتح رابط الاجتماع",
+  "messages": "الرسائل",
+  "no_conversations": "لا توجد محادثات بعد"
 }

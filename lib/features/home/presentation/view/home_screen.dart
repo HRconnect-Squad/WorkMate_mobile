@@ -35,6 +35,7 @@ class HomeScreen extends StatelessWidget {
             isVerified: profile?.isActive ?? false,
             chatUnreadCount: state.unreadMessages,
             bellUnreadCount: state.unreadNotifications,
+            onChatPressed: () => context.push(RouteNames.chatScreen),
             onProfilePressed: () => context.push(RouteNames.profile),
           ),
           body: _buildBody(context, state),

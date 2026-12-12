@@ -12,7 +12,6 @@ import '../../../../../../core/presentation/design_system/components/custom_prim
 import '../../../../../../core/presentation/design_system/theme/helper/extention_colors.dart';
 import '../../../../../../core/presentation/design_system/theme/helper/snackbar_helper.dart';
 import '../../../../../../core/presentation/routes/route_names.dart';
-import '../../../attendance/logic/attendance_screen_cubit.dart';
 import '../../logic/ClockInFlowCubit.dart';
 import '../../logic/ClockInFlowStatus.dart';
 

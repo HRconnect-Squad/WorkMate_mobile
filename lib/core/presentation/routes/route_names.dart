@@ -30,6 +30,10 @@ class RouteNames {
   static const String confirmationScreen = '/confirmation';
   static const String attendanceDetails = '/attendance-details/:id';
   static const String attendanceDetailsName = 'attendanceDetails';
+  // Chat
+  static const String chatScreen = '/chat';
+  static const String chatRoom = '/chat/room';
+
   // Error
   static const String notFound = '/404';
 
@@ -44,6 +48,7 @@ class RouteNames {
     expenseScreen,
     leaveScreen,
     profile,
+    chatScreen,
   ];
 
   static bool isProtectedRoute(String location) {
